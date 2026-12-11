@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+
+jobs:
+  build:
+    runs-on: windows-2025
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: '10.0.x'
+
+    - name: Build
+      run: dotnet build PSAdvancedShortcut.sln --configuration Release
+
+    - name: Verify module
+      uses: ./.github/actions/verify-module
+      with:
+        output-path: PSAdvancedShortcut/bin/Release/net35
+
+    - name: Upload package
+      uses: actions/upload-artifact@v4
+      with:
+        name: PSAdvancedShortcut
+        path: PSAdvancedShortcut/bin/Release/*.nupkg

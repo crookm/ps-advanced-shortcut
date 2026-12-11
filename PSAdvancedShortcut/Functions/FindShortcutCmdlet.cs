@@ -2,7 +2,7 @@
 using System.IO;
 using System.Linq;
 using System.Management.Automation;
-using IWshRuntimeLibrary;
+using System.Reflection;
 
 namespace PSAdvancedShortcut.Functions
 {
@@ -43,12 +43,20 @@ namespace PSAdvancedShortcut.Functions
             }
 
             WriteVerbose($"Checking {files.Count()} shortcut files for the target: {Target}");
-            var shell = new WshShell();
+            // Late-bound WScript.Shell, so the build doesn't need a COM type library import
+            var shellType = Type.GetTypeFromProgID("WScript.Shell", true);
+            var shell = Activator.CreateInstance(shellType);
             var matches = files
-                .Where(file => string.Equals(((IWshShortcut)shell.CreateShortcut(file)).TargetPath, Target, StringComparison.OrdinalIgnoreCase))
+                .Where(file => string.Equals(GetShortcutTargetPath(shellType, shell, file), Target, StringComparison.OrdinalIgnoreCase))
                 .ToArray();
             WriteVerbose($"Found {matches.Count()} shortcut matches");
             WriteObject(matches);
+        }
+
+        private static string GetShortcutTargetPath(Type shellType, object shell, string file)
+        {
+            var shortcut = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { file });
+            return (string)shortcut.GetType().InvokeMember("TargetPath", BindingFlags.GetProperty, null, shortcut, null);
         }
     }
 }
