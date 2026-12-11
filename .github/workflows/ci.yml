@@ -22,29 +22,10 @@ jobs:
     - name: Build
       run: dotnet build PSAdvancedShortcut.sln --configuration Release
 
-    - name: Verify target runtime
-      shell: powershell
-      run: |
-        $dll = Resolve-Path 'PSAdvancedShortcut/bin/Release/net35/PSAdvancedShortcut.dll'
-        $asm = [Reflection.Assembly]::ReflectionOnlyLoadFrom($dll)
-        Write-Host "ImageRuntimeVersion: $($asm.ImageRuntimeVersion)"
-        $asm.GetReferencedAssemblies() | ForEach-Object { Write-Host "  references $($_.FullName)" }
-        if ($asm.ImageRuntimeVersion -ne 'v2.0.50727') { throw 'Assembly must target CLR 2.0 (.NET Framework 3.5) for Windows 7 support' }
-        $sma = $asm.GetReferencedAssemblies() | Where-Object Name -eq 'System.Management.Automation'
-        if ($sma.Version -ne [Version]'1.0.0.0') { throw "Assembly must reference System.Management.Automation 1.0.0.0 (PowerShell 2.0), found $($sma.Version)" }
-
-    - name: Smoke test
-      shell: powershell
-      run: |
-        $ErrorActionPreference = 'Stop'
-        Import-Module (Resolve-Path 'PSAdvancedShortcut/bin/Release/net35/PSAdvancedShortcut.psd1')
-        $dir = Join-Path $env:RUNNER_TEMP 'shortcuts'
-        New-Item -ItemType Directory -Path $dir -Force | Out-Null
-        $target = "$env:SystemRoot\System32\notepad.exe"
-        New-Shortcut -Path $dir -Name 'Test' -Target $target -AppUserModelId 'PSAdvancedShortcut.CI' -ToastActivatorClassId ([Guid]::NewGuid())
-        $found = @(Find-Shortcut -Path $dir -Target $target)
-        if ($found.Count -ne 1 -or $found[0] -notlike '*Test.lnk') { throw "Find-Shortcut did not return the created shortcut: $found" }
-        Write-Host "Found: $found"
+    - name: Verify module
+      uses: ./.github/actions/verify-module
+      with:
+        output-path: PSAdvancedShortcut/bin/Release/net35
 
     - name: Upload package
       uses: actions/upload-artifact@v4

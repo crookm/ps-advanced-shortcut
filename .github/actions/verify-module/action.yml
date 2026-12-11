@@ -1,0 +1,38 @@
+name: Verify module
+description: Check the built module targets .NET 3.5 / PowerShell 2.0, then smoke test its cmdlets
+
+inputs:
+  output-path:
+    description: Directory containing the built PSAdvancedShortcut.dll and .psd1
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Verify target runtime
+      shell: powershell
+      env:
+        OUTPUT_PATH: ${{ inputs.output-path }}
+      run: |
+        $dll = Resolve-Path (Join-Path $env:OUTPUT_PATH 'PSAdvancedShortcut.dll')
+        $asm = [Reflection.Assembly]::ReflectionOnlyLoadFrom($dll)
+        Write-Host "ImageRuntimeVersion: $($asm.ImageRuntimeVersion)"
+        $asm.GetReferencedAssemblies() | ForEach-Object { Write-Host "  references $($_.FullName)" }
+        if ($asm.ImageRuntimeVersion -ne 'v2.0.50727') { throw 'Assembly must target CLR 2.0 (.NET Framework 3.5) for Windows 7 support' }
+        $sma = $asm.GetReferencedAssemblies() | Where-Object Name -eq 'System.Management.Automation'
+        if ($sma.Version -ne [Version]'1.0.0.0') { throw "Assembly must reference System.Management.Automation 1.0.0.0 (PowerShell 2.0), found $($sma.Version)" }
+
+    - name: Smoke test
+      shell: powershell
+      env:
+        OUTPUT_PATH: ${{ inputs.output-path }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        Import-Module (Resolve-Path (Join-Path $env:OUTPUT_PATH 'PSAdvancedShortcut.psd1'))
+        $dir = Join-Path $env:RUNNER_TEMP 'shortcuts'
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        $target = "$env:SystemRoot\System32\notepad.exe"
+        New-Shortcut -Path $dir -Name 'Test' -Target $target -AppUserModelId 'PSAdvancedShortcut.CI' -ToastActivatorClassId ([Guid]::NewGuid())
+        $found = @(Find-Shortcut -Path $dir -Target $target | ForEach-Object { $_ })
+        if ($found.Count -ne 1 -or $found[0] -notlike '*Test.lnk') { throw "Find-Shortcut did not return the created shortcut: $found" }
+        Write-Host "Found: $($found[0])"

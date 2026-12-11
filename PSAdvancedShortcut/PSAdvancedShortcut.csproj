@@ -26,9 +26,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- PowerShell 2.0 reference assemblies (System.Management.Automation 1.0.0.0) for Windows 7 support -->
     <PackageReference Include="Microsoft.PowerShell.2.ReferenceAssemblies" Version="1.0.0" PrivateAssets="all" ExcludeAssets="runtime" />
-    <!-- .NET Framework 3.5 reference assemblies, so no targeting pack needs to be installed -->
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
   
